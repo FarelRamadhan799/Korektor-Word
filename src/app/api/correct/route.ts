@@ -140,6 +140,28 @@ function parseGeminiJson(raw: string): CorrectionResult {
   };
 }
 
+async function generateWithRetry(
+  ai: GoogleGenAI,
+  params: Parameters<typeof ai.models.generateContent>[0],
+  maxRetries = 2
+) {
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      return await ai.models.generateContent(params);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      const isTemporaryBusy = /503|429|unavailable|high demand|overloaded/i.test(msg);
+
+      if (isTemporaryBusy && attempt < maxRetries) {
+        await new Promise((resolve) => setTimeout(resolve, 2000 * (attempt + 1)));
+        continue;
+      }
+      throw err;
+    }
+  }
+  throw new Error("Server AI sedang penuh.");
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as {
@@ -189,7 +211,7 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    const response = await ai.models.generateContent({
+    const response = await generateWithRetry(ai, {
       model,
       contents: buildUserPrompt(text, modes, body.fileName),
       config: {
@@ -226,13 +248,17 @@ export async function POST(req: NextRequest) {
     const isAuthError =
       /api[_\s-]?key|unauthenticated|permission_denied|401|403/i.test(message);
 
+    const isBusyError = /503|unavailable|high demand|overloaded/i.test(message);
+
     return NextResponse.json(
       {
         error: isAuthError
           ? `GEMINI_API_KEY ditolak oleh Google (${message}). Pastikan API Key benar dan tidak dibatasi HTTP Referrer.`
+          : isBusyError
+          ? "Server Google Gemini sedang padat sementara (503). Tunggu beberapa detik lalu coba klik koreksi lagi."
           : `Gagal memproses koreksi dengan Gemini AI: ${message}`,
       },
-      { status: isAuthError ? 401 : 500 }
+      { status: isAuthError ? 401 : isBusyError ? 503 : 500 }
     );
   }
 }
