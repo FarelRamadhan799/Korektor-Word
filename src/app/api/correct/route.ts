@@ -182,7 +182,12 @@ export async function POST(req: NextRequest) {
       ? body.modes
       : ["menyeluruh"];
 
-    const ai = new GoogleGenAI({ apiKey });
+    const ai = new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        baseUrl: "https://generativelanguage.googleapis.com",
+      },
+    });
 
     const response = await ai.models.generateContent({
       model,
