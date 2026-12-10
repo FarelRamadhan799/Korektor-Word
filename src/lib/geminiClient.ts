@@ -1,4 +1,3 @@
-import { GoogleGenAI, Type } from "@google/genai";
 import {
   buildUserPrompt,
   PKL_SYSTEM_INSTRUCTION,
@@ -12,47 +11,47 @@ import type {
 const ALLOWED_MODELS: GeminiModel[] = ["gemini-2.5-flash", "gemini-3.8-flash"];
 
 const correctionResponseSchema = {
-  type: Type.OBJECT,
+  type: "OBJECT",
   properties: {
     skorKelayakan: {
-      type: Type.INTEGER,
+      type: "INTEGER",
       description: "Skor kelayakan laporan PKL dari 0 sampai 100.",
     },
     predikat: {
-      type: Type.STRING,
+      type: "STRING",
       description:
         "Predikat kelayakan laporan (misal: Siap Sidang, Revisi Minor, Revisi Mayor).",
     },
     ringkasanEksekutif: {
-      type: Type.STRING,
+      type: "STRING",
       description:
         "Ringkasan evaluasi umum dosen pembimbing terhadap keseluruhan naskah PKL.",
     },
     daftarRevisi: {
-      type: Type.ARRAY,
+      type: "ARRAY",
       description: "Daftar temuan revisi per bagian dokumen.",
       items: {
-        type: Type.OBJECT,
+        type: "OBJECT",
         properties: {
           bagian: {
-            type: Type.STRING,
+            type: "STRING",
             description: "Lokasi bab atau subbab temuan.",
           },
           kategori: {
-            type: Type.STRING,
+            type: "STRING",
             description:
               "Salah satu dari: EYD V, Kata Ganti, Kalimat Efektif, Sistematika, Lainnya.",
           },
           kalimatAsli: {
-            type: Type.STRING,
+            type: "STRING",
             description: "Kutipan kalimat asli dari naskah laporan.",
           },
           perbaikan: {
-            type: Type.STRING,
+            type: "STRING",
             description: "Kalimat hasil perbaikan sesuai kaidah akademik dan EYD V.",
           },
           penjelasan: {
-            type: Type.STRING,
+            type: "STRING",
             description: "Alasan ilmiah atau kaidah EYD V di balik perbaikan.",
           },
         },
@@ -66,38 +65,38 @@ const correctionResponseSchema = {
       },
     },
     catatanSistematika: {
-      type: Type.OBJECT,
+      type: "OBJECT",
       properties: {
         konsistensiBab1KeBab4: {
-          type: Type.STRING,
+          type: "STRING",
           description:
             "Evaluasi konsistensi antara Rumusan Masalah/Tujuan di Bab I hingga Kesimpulan di Bab IV.",
         },
         detailPerBab: {
-          type: Type.ARRAY,
+          type: "ARRAY",
           items: {
-            type: Type.OBJECT,
+            type: "OBJECT",
             properties: {
-              bab: { type: Type.STRING },
+              bab: { type: "STRING" },
               status: {
-                type: Type.STRING,
+                type: "STRING",
                 description:
                   "Salah satu dari: Lengkap, Perlu Perbaikan, Kurang / Tidak Ditemukan.",
               },
-              catatan: { type: Type.STRING },
+              catatan: { type: "STRING" },
             },
             required: ["bab", "status", "catatan"],
           },
         },
         saranUmum: {
-          type: Type.ARRAY,
-          items: { type: Type.STRING },
+          type: "ARRAY",
+          items: { type: "STRING" },
         },
       },
       required: ["konsistensiBab1KeBab4", "detailPerBab", "saranUmum"],
     },
     teksLengkapHasilRevisi: {
-      type: Type.STRING,
+      type: "STRING",
       description:
         "Teks lengkap laporan PKL hasil revisi dalam format Markdown yang mempertahankan struktur bab, poin, dan tabel.",
     },
@@ -147,29 +146,70 @@ function parseGeminiJson(raw: string): CorrectionResult {
   };
 }
 
-async function generateWithRetry(
-  ai: GoogleGenAI,
-  params: Parameters<typeof ai.models.generateContent>[0],
-  maxRetries = 2
-) {
-  for (let attempt = 0; attempt <= maxRetries; attempt++) {
-    try {
-      return await ai.models.generateContent(params);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : String(err);
-      const isTemporaryBusy = /503|429|unavailable|high demand|overloaded/i.test(
-        msg
-      );
+interface GeminiRestResponse {
+  candidates?: Array<{
+    content?: {
+      parts?: Array<{
+        text?: string;
+      }>;
+    };
+    finishReason?: string;
+  }>;
+  error?: {
+    code?: number;
+    message?: string;
+    status?: string;
+  };
+}
 
-      if (isTemporaryBusy && attempt < maxRetries) {
-        await new Promise((resolve) =>
-          setTimeout(resolve, 2000 * (attempt + 1))
-        );
-        continue;
-      }
-      throw err;
+async function fetchGeminiWithRetry(
+  url: string,
+  payload: unknown,
+  maxRetries = 2
+): Promise<GeminiRestResponse> {
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+
+    const data = (await res.json()) as GeminiRestResponse;
+
+    if (res.ok) {
+      return data;
     }
+
+    const errMsg = data?.error?.message || `HTTP ${res.status}`;
+    const isTemporaryBusy =
+      res.status === 503 ||
+      res.status === 429 ||
+      /unavailable|high demand|overloaded|quota/i.test(errMsg);
+
+    if (isTemporaryBusy && attempt < maxRetries) {
+      await new Promise((resolve) =>
+        setTimeout(resolve, 2000 * (attempt + 1))
+      );
+      continue;
+    }
+
+    if (res.status === 401 || res.status === 403) {
+      throw new Error(
+        `GEMINI_API_KEY ditolak oleh Google (${errMsg}). Pastikan API Key benar dan tidak dibatasi domain tertentu.`
+      );
+    }
+
+    if (res.status === 503) {
+      throw new Error(
+        "Server Google Gemini sedang padat sementara (503). Tunggu beberapa detik lalu klik koreksi lagi."
+      );
+    }
+
+    throw new Error(`Gagal memproses koreksi dengan Gemini AI: ${errMsg}`);
   }
+
   throw new Error("Server Gemini sedang sibuk. Silakan coba beberapa saat lagi.");
 }
 
@@ -211,58 +251,47 @@ export async function runClientCorrection({
   const activeModes: CorrectionModeId[] =
     Array.isArray(modes) && modes.length > 0 ? modes : ["menyeluruh"];
 
-  const ai = new GoogleGenAI({
-    apiKey: cleanKey,
-    httpOptions: {
-      baseUrl: "[https://generativelanguage.googleapis.com](https://generativelanguage.googleapis.com)",
+  const endpoint = `[https://generativelanguage.googleapis.com/v1beta/models/$](https://generativelanguage.googleapis.com/v1beta/models/$){encodeURIComponent(
+    selectedModel
+  )}:generateContent?key=${encodeURIComponent(cleanKey)}`;
+
+  const payload = {
+    systemInstruction: {
+      parts: [{ text: PKL_SYSTEM_INSTRUCTION }],
     },
-  });
-
-  try {
-    const response = await generateWithRetry(ai, {
-      model: selectedModel,
-      contents: buildUserPrompt(cleanText, activeModes, fileName),
-      config: {
-        systemInstruction: PKL_SYSTEM_INSTRUCTION,
-        responseMimeType: "application/json",
-        responseSchema: correctionResponseSchema,
-        temperature: 0.2,
+    contents: [
+      {
+        role: "user",
+        parts: [{ text: buildUserPrompt(cleanText, activeModes, fileName) }],
       },
-    });
+    ],
+    generationConfig: {
+      responseMimeType: "application/json",
+      responseSchema: correctionResponseSchema,
+      temperature: 0.2,
+    },
+  };
 
-    const responseText = response.text;
-    if (!responseText) {
-      throw new Error(
-        "Gemini API tidak mengembalikan respons teks. Silakan coba lagi."
-      );
-    }
+  const data = await fetchGeminiWithRetry(endpoint, payload);
+  const candidate = data.candidates?.[0];
 
-    const result = parseGeminiJson(responseText);
-
-    return {
-      result,
-      modelUsed: selectedModel,
-    };
-  } catch (err: unknown) {
-    const message =
-      err instanceof Error ? err.message : "Terjadi kesalahan saat memproses.";
-
-    const isAuthError =
-      /api[_\s-]?key|unauthenticated|permission_denied|401|403/i.test(message);
-    const isBusyError = /503|unavailable|high demand|overloaded/i.test(message);
-
-    if (isAuthError) {
-      throw new Error(
-        "GEMINI_API_KEY ditolak oleh Google. Pastikan API Key benar dan tidak dibatasi domain tertentu."
-      );
-    }
-
-    if (isBusyError) {
-      throw new Error(
-        "Server Google Gemini sedang padat sementara (503). Tunggu beberapa detik lalu klik koreksi lagi."
-      );
-    }
-
-    throw new Error(message);
+  if (candidate?.finishReason === "MAX_TOKENS") {
+    throw new Error(
+      "Hasil revisi terpotong karena naskah terlalu panjang sekaligus. Coba koreksi per bab secara bertahap."
+    );
   }
+
+  const responseText = candidate?.content?.parts?.[0]?.text;
+  if (!responseText) {
+    throw new Error(
+      "Gemini API tidak mengembalikan respons teks. Silakan coba lagi."
+    );
+  }
+
+  const result = parseGeminiJson(responseText);
+
+  return {
+    result,
+    modelUsed: selectedModel,
+  };
 }
