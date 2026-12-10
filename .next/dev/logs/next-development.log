@@ -1,0 +1,12 @@
+{"timestamp":"00:00:04.838","source":"Server","level":"LOG","message":""}
+{"timestamp":"00:00:04.842","source":"Server","level":"LOG","message":"✓ Generated AGENTS.md for AI agents. Set `agentRules: false` in next.config to disable."}
+{"timestamp":"00:00:04.853","source":"Server","level":"LOG","message":"✓ Generated upgrade instructions in AGENTS.md. Set `experimental.agentUpgrade: false` in next.config to disable."}
+{"timestamp":"00:00:09.727","source":"Server","level":"LOG","message":"○ Compiling / ..."}
+{"timestamp":"00:00:22.414","source":"Browser","level":"INFO","message":"Download the React DevTools for a better development experience: https://react.dev/link/react-devtools"}
+{"timestamp":"00:39:20.204","source":"Server","level":"LOG","message":"○ Compiling /api/correct ..."}
+{"timestamp":"00:39:27.910","source":"Server","level":"ERROR","message":"Error in /api/correct: ApiError: {\"error\":{\"code\":404,\"message\":\"This model models/gemini-2.5-pro is no longer available to new users. Please update your code to use models/gemini-3.8-flash for the latest features and improvements. We recommend you to use the Interactions API (https://aistudio.google.com/docs/get-started).\",\"status\":\"NOT_FOUND\"}}"}
+{"timestamp":"00:46:59.609","source":"Server","level":"LOG","message":"  Turbopack has seen frequent file updates and is waiting for the filesystem to settle (0.5s elapsed so far; last modified: \"\\\\\\\\?\\\\C:\\\\Users\\\\user\\\\word scan AI\\\\node_modules\\\\next\\\\dist\\\\lib\\\\typescript\")."}
+{"timestamp":"00:52:16.581","source":"Server","level":"LOG","message":"✓ Compiled in 1219ms"}
+{"timestamp":"00:52:17.635","source":"Server","level":"LOG","message":"✓ Compiled in 758ms"}
+{"timestamp":"00:52:18.255","source":"Server","level":"LOG","message":"✓ Compiled in 409ms"}
+{"timestamp":"00:54:23.801","source":"Browser","level":"INFO","message":"Download the React DevTools for a better development experience: https://react.dev/link/react-devtools"}

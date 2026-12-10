@@ -1,0 +1,11 @@
+var R=require("../../../chunks/[turbopack]_runtime.js")("server/app/api/correct/route.js")
+R.c("server/chunks/[root-of-the-server]__1hhwnnio_s53q._.js")
+R.c("server/chunks/node_modules_next_01knd0yu0srnz._.js")
+R.c("server/chunks/node_modules_google-auth-library_0fgb-ogrl2ob9._.js")
+R.c("server/chunks/node_modules_ws_1gvxplrx935y7._.js")
+R.c("server/chunks/node_modules_@google_genai_dist_node_index_mjs_03zuq2l6b-3f6._.js")
+R.c("server/chunks/node_modules_1mi9av_n85at9._.js")
+R.c("server/chunks/[root-of-the-server]__10uitkbw50-xm._.js")
+R.c("server/chunks/_next-internal_server_app_api_correct_route_actions_mjs_1a-sys_bzx378._.js")
+R.m("[project]/node_modules/next/dist/esm/build/templates/app-route.js { INNER_APP_ROUTE => \"[project]/src/app/api/correct/route.ts [app-route] (ecmascript)\" } [app-route] (ecmascript)")
+module.exports=R.m("[project]/node_modules/next/dist/esm/build/templates/app-route.js { INNER_APP_ROUTE => \"[project]/src/app/api/correct/route.ts [app-route] (ecmascript)\" } [app-route] (ecmascript)").exports
