@@ -8,6 +8,7 @@ import { ProcessStepper } from "@/components/ProcessStepper";
 import { RightAnalysisPanel } from "@/components/RightAnalysisPanel";
 import { extractDocxFile } from "@/lib/docxExtractor";
 import { SAMPLE_PKL_REPORT } from "@/lib/samplePkl";
+import { runClientCorrection } from "@/lib/geminiClient";
 import type {
   CorrectionModeId,
   CorrectionResult,
@@ -40,9 +41,9 @@ function readStoredApiKey(): string {
 function readStoredModel(): GeminiModel {
   try {
     const saved = localStorage.getItem(STORAGE_MODEL_KEY);
-    return saved === "gemini-3.8-flash" ? "gemini-3.8-flash" : "gemini-2.5-flash";
+    return saved === "gemini-2.5-flash" ? "gemini-2.5-flash" : "gemini-3.8-flash";
   } catch {
-    return "gemini-2.5-flash";
+    return "gemini-3.8-flash";
   }
 }
 
@@ -55,7 +56,7 @@ export default function HomePage() {
   const model = useSyncExternalStore<GeminiModel>(
     subscribeToLocalStorage,
     readStoredModel,
-    () => "gemini-2.5-flash"
+    () => "gemini-3.8-flash"
   );
   const [selectedModes, setSelectedModes] = useState<CorrectionModeId[]>([
     "menyeluruh",
@@ -194,34 +195,16 @@ export default function HomePage() {
     setStage("analyzing_gemini");
 
     try {
-      const res = await fetch("/api/correct", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          apiKey: apiKey.trim(),
-          model,
-          text: sourceText,
-          modes: selectedModes,
-          fileName: fileName ?? undefined,
-        }),
+      const data = await runClientCorrection({
+        apiKey: apiKey.trim(),
+        model,
+        text: sourceText,
+        modes: selectedModes,
+        fileName: fileName ?? undefined,
       });
 
-      const data = (await res.json()) as {
-        result?: CorrectionResult;
-        modelUsed?: string;
-        error?: string;
-      };
-
-      if (!res.ok || !data.result) {
-        throw new Error(
-          data.error || "Gagal mendapatkan hasil koreksi dari Gemini AI."
-        );
-      }
-
       setResult(data.result);
-      setModelUsed(data.modelUsed ?? model);
+      setModelUsed(data.modelUsed);
       setStage("done");
     } catch (err: unknown) {
       const msg =
