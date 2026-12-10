@@ -176,7 +176,7 @@ export async function POST(req: NextRequest) {
       body.model as GeminiModel
     )
       ? (body.model as GeminiModel)
-      : "gemini-2.5-flash";
+      : "gemini-3.8-flash";
 
     const modes: CorrectionModeId[] = Array.isArray(body.modes)
       ? body.modes
@@ -224,7 +224,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         error: isAuthError
-          ? "GEMINI_API_KEY tidak valid atau tidak memiliki izin akses. Periksa kembali API Key Anda di Google AI Studio."
+          ? `GEMINI_API_KEY ditolak oleh Google (${message}). Pastikan API Key benar dan tidak dibatasi HTTP Referrer.`
           : `Gagal memproses koreksi dengan Gemini AI: ${message}`,
       },
       { status: isAuthError ? 401 : 500 }
